@@ -542,44 +542,49 @@ function Login() {
   }, [session, profile, nav]);
 
   async function login(e) {
-    e.preventDefault();
-    setBusy(true);
+  e.preventDefault();
 
-    try {
-      if (!supabase) {
-        throw new Error('Supabase belum terhubung.');
-      }
-
-      let loginEmail = identity.trim();
-
-      if (!loginEmail.includes('@')) {
-        const { data, error } = await supabase.rpc(
-          'email_for_username',
-          {
-            input_username: loginEmail.toLowerCase()
-          }
-        );
-
-        if (error || !data) {
-          throw new Error('Username tidak ditemukan.');
-        }
-
-        loginEmail = data;
-      }
-
-      const { error } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
-        password
-      });
-
-      if (error) throw error;
-
-    } catch (error) {
-      setNotice(error.message || 'Login gagal.');
-    } finally {
-      setBusy(false);
+  try {
+    if (!supabase) {
+      throw new Error('Supabase belum terhubung.');
     }
+
+    setBusy(true);
+    setNotice('');
+
+    let loginEmail = identity.trim();
+
+    if (!loginEmail.includes('@')) {
+      const { data, error } = await supabase.rpc(
+        'email_for_username',
+        {
+          input_username: loginEmail.toLowerCase()
+        }
+      );
+
+      if (error || !data) {
+        throw new Error('Username tidak ditemukan.');
+      }
+
+      loginEmail = data;
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: loginEmail.trim().toLowerCase(),
+      password
+    });
+
+    if (error) throw error;
+
+    console.log('LOGIN BERHASIL:', data.user);
+
+  } catch (error) {
+    console.error('LOGIN GAGAL:', error);
+    setNotice(error.message || 'Login gagal.');
+  } finally {
+    setBusy(false);
   }
+}
 
   async function register(e) {
     e.preventDefault();
@@ -1244,196 +1249,115 @@ function UserProfile({ profile }) {
 // HALAMAN KONFIRMASI RESERVASI
 // =====================================================
 
-
 function ConfirmationPage({ reservation }) {
   const navigate = useNavigate();
 
-  const formatDate = (date) => {
-    if (!date) return '—';
-
-    return new Date(`${date}T00:00:00`).toLocaleDateString(
-      'id-ID',
-      {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-      }
-    );
-  };
-
   if (!reservation) {
     return (
-      <div className="confirm-page">
-        <div className="confirm-card">
-          <div className="confirm-icon">
-            <CircleAlert size={34} />
-          </div>
-
-          <h1>Data Konfirmasi Tidak Ditemukan</h1>
-
-          <p>
-            Silakan periksa pengajuan melalui halaman Riwayat Saya.
-          </p>
-
-          <button
-            className="confirm-primary"
-            onClick={() => navigate('/app?tab=riwayat')}
-          >
-            <ClipboardList size={18} />
-            Lihat Riwayat Reservasi
-          </button>
+      <section className="panel confirmation-panel">
+        <div className="confirmation-icon">
+          <CircleAlert size={38} />
         </div>
-      </div>
+
+        <h2>Data konfirmasi tidak ditemukan</h2>
+
+        <p className="muted">
+          Silakan periksa pengajuan melalui halaman Riwayat Saya.
+        </p>
+
+        <button
+          className="btn btn-primary"
+          onClick={() => navigate('/app?tab=riwayat')}
+        >
+          Lihat Riwayat Reservasi
+        </button>
+      </section>
     );
   }
 
-  const details = [
-    {
-      icon: UserRound,
-      label: 'Nama Mahasiswi',
-      value: reservation.student_name
-    },
-    {
-      icon: Users,
-      label: 'Nama Wali',
-      value: reservation.guardian_name
-    },
-    {
-      icon: UserRound,
-      label: 'Hubungan',
-      value: reservation.relationship
-    },
-    {
-      icon: DoorOpen,
-      label: 'Kamar',
-      value: reservation.room_name
-    },
-    {
-      icon: CalendarDays,
-      label: 'Check-in',
-      value: formatDate(reservation.check_in)
-    },
-    {
-      icon: CalendarDays,
-      label: 'Check-out',
-      value: formatDate(reservation.check_out)
-    },
-    {
-      icon: Users,
-      label: 'Jumlah Tamu',
-      value: `${reservation.guest_count} orang`
-    }
-  ];
-
   return (
-    <div className="confirm-page">
-      <div className="confirm-card">
-
-        <div className="confirm-success">
-          <div className="confirm-icon">
-            <Check size={38} strokeWidth={3} />
-          </div>
-
-          <span className="confirm-eyebrow">
-            RESERVASI WISMAIN
-          </span>
-
-          <h1>Pengajuan Berhasil Dikirim!</h1>
-
-          <p>
-            Terima kasih telah menggunakan layanan WismaIn.
-            Pengajuan reservasi Anda berhasil dikirim dan
-            sedang menunggu pemeriksaan pengelola wisma.
-          </p>
-        </div>
-
-        <div className="confirm-status">
-          <div className="confirm-status-icon">
-            <Clock3 size={23} />
-          </div>
-
-          <div className="confirm-status-text">
-            <span>Status Pengajuan</span>
-            <strong>Menunggu Konfirmasi Admin</strong>
-            <small>
-              Pengelola wisma akan memeriksa pengajuan Anda.
-            </small>
-          </div>
-
-          <span className="confirm-status-badge">
-            Pending
-          </span>
-        </div>
-
-        <div className="confirm-detail-section">
-          <div className="confirm-section-heading">
-            <div>
-              <h2>Ringkasan Reservasi</h2>
-              <p>Periksa kembali detail pengajuan Anda.</p>
-            </div>
-
-            <div className="confirm-section-icon">
-              <ClipboardList size={22} />
-            </div>
-          </div>
-
-          <div className="confirm-detail-grid">
-            {details.map((item, index) => {
-              const Icon = item.icon;
-
-              return (
-                <div className="confirm-detail-item" key={index}>
-                  <div className="confirm-detail-icon">
-                    <Icon size={19} />
-                  </div>
-
-                  <div className="confirm-detail-content">
-                    <span>{item.label}</span>
-                    <strong>{item.value || '—'}</strong>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="confirm-info">
-          <CircleAlert size={19} />
-
-          <p>
-            Silakan pantau perkembangan pengajuan Anda melalui
-            menu <strong>Riwayat Saya</strong>. Status reservasi
-            akan diperbarui setelah diverifikasi oleh pengelola.
-          </p>
-        </div>
-
-        <div className="confirm-actions">
-          <button
-            className="confirm-primary"
-            onClick={() => navigate('/app?tab=riwayat')}
-          >
-            <ClipboardList size={18} />
-            Lihat Riwayat Reservasi
-            <ArrowRight size={17} />
-          </button>
-
-          <button
-            className="confirm-secondary"
-            onClick={() => navigate('/app?tab=reservasi')}
-          >
-            Kembali ke Reservasi
-          </button>
-        </div>
-
-        <div className="confirm-footer">
-          Terima kasih telah mempercayakan kunjungan Anda kepada WismaIn.
-        </div>
-
+    <section className="panel confirmation-panel">
+      <div className="confirmation-icon">
+        <Check size={42} />
       </div>
-    </div>
+
+      <h1>Pengajuan Berhasil Dikirim!</h1>
+
+      <p className="muted">
+        Terima kasih. Pengajuan reservasi Anda telah berhasil
+        dikirim dan sedang menunggu konfirmasi dari pengelola wisma.
+      </p>
+
+      <div className="confirmation-status">
+        <Clock3 size={19} />
+        <div>
+          <b>Menunggu Konfirmasi Admin</b>
+          <small>Status pengajuan reservasi</small>
+        </div>
+      </div>
+
+      <div className="confirmation-details">
+        <h3>Detail Reservasi</h3>
+
+        <div className="confirmation-row">
+          <span>Nama Mahasiswi</span>
+          <b>{reservation.student_name}</b>
+        </div>
+
+        <div className="confirmation-row">
+          <span>Nama Wali</span>
+          <b>{reservation.guardian_name}</b>
+        </div>
+
+        <div className="confirmation-row">
+          <span>Hubungan</span>
+          <b>{reservation.relationship}</b>
+        </div>
+
+        <div className="confirmation-row">
+          <span>Kamar</span>
+          <b>{reservation.room_name}</b>
+        </div>
+
+        <div className="confirmation-row">
+          <span>Check-in</span>
+          <b>{reservation.check_in}</b>
+        </div>
+
+        <div className="confirmation-row">
+          <span>Check-out</span>
+          <b>{reservation.check_out}</b>
+        </div>
+
+        <div className="confirmation-row">
+          <span>Jumlah Tamu</span>
+          <b>{reservation.guest_count} orang</b>
+        </div>
+      </div>
+
+      <p className="confirmation-note">
+        Silakan pantau status pengajuan Anda melalui menu Riwayat Saya.
+      </p>
+
+      <div className="confirmation-actions">
+        <button
+          className="btn btn-primary"
+          onClick={() => navigate('/app?tab=riwayat')}
+        >
+          <ClipboardList size={17} />
+          Lihat Riwayat Reservasi
+        </button>
+
+        <button
+          className="btn btn-soft"
+          onClick={() => navigate('/app?tab=reservasi')}
+        >
+          Kembali ke Reservasi
+        </button>
+      </div>
+    </section>
   );
 }
-
 
 // =====================================================
 // BOOKING FORM
