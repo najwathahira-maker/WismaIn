@@ -293,6 +293,7 @@ function App() {
   const value = {
     session,
     profile,
+    setProfile,
     rooms,
     setRooms,
     reservations,
@@ -1333,6 +1334,76 @@ function UserDashboard({ profile, rooms, reservations }) {
 
 
 function UserProfile({ profile }) {
+  const { setProfile, setNotice, demo } = useApp();
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [fullName, setFullName] = useState(profile?.full_name || '');
+  const [username, setUsername] = useState(profile?.username || '');
+
+  useEffect(() => {
+    setFullName(profile?.full_name || '');
+    setUsername(profile?.username || '');
+  }, [profile?.id, profile?.full_name, profile?.username]);
+
+  function cancelEdit() {
+    setFullName(profile?.full_name || '');
+    setUsername(profile?.username || '');
+    setEditing(false);
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+
+    const cleanName = fullName.trim();
+    const cleanUsername = username.trim().toLowerCase();
+
+    if (!cleanName) {
+      setNotice('Nama lengkap wajib diisi.');
+      return;
+    }
+
+    if (cleanUsername && !/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
+      setNotice('Username harus 3–24 karakter dan hanya menggunakan huruf kecil, angka, atau garis bawah.');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      if (demo || !supabase) {
+        const updatedProfile = {
+          ...profile,
+          full_name: cleanName,
+          username: cleanUsername
+        };
+        setProfile(updatedProfile);
+        setNotice('Perubahan profil tersimpan pada mode pratinjau.');
+      } else {
+        const { data, error } = await supabase
+          .from('profiles')
+          .update({
+            full_name: cleanName,
+            username: cleanUsername || null
+          })
+          .eq('id', profile.id)
+          .select('*')
+          .single();
+
+        if (error) throw error;
+
+        setProfile(data);
+        setNotice('Profil berhasil disimpan.');
+      }
+
+      setEditing(false);
+    } catch (error) {
+      console.error('Gagal menyimpan profil:', error);
+      setNotice(error.message || 'Gagal menyimpan perubahan profil.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <div className="page-heading">
@@ -1340,7 +1411,7 @@ function UserProfile({ profile }) {
           <p className="eyebrow">AKUN PENGGUNA</p>
           <h1>Profil Saya</h1>
           <p className="muted">
-            Informasi akun yang terdaftar pada sistem WismaIn.
+            Lihat dan perbarui informasi akun yang terdaftar pada sistem WismaIn.
           </p>
         </div>
       </div>
@@ -1350,7 +1421,7 @@ function UserProfile({ profile }) {
           <div>
             <h2>Informasi Pengguna</h2>
             <p className="muted">
-              Detail informasi akun Anda.
+              {editing ? 'Perbarui nama dan username akun Anda.' : 'Detail informasi akun Anda.'}
             </p>
           </div>
 
@@ -1361,64 +1432,95 @@ function UserProfile({ profile }) {
 
         <div className="profile-mini">
           <div className="avatar">
-            {(profile?.full_name || profile?.email || 'U')[0].toUpperCase()}
+            {(fullName || profile?.email || 'U')[0].toUpperCase()}
           </div>
 
           <div>
-            <b>{profile?.full_name || 'Nama belum diisi'}</b>
+            <b>{fullName || 'Nama belum diisi'}</b>
             <small>Wali Santri / Pengguna</small>
           </div>
         </div>
 
-        <div className="form-grid" style={{ marginTop: 24 }}>
-          <div>
-            <label>Nama Lengkap</label>
-            <input
-              value={profile?.full_name || ''}
-              readOnly
-            />
+        <form onSubmit={saveProfile}>
+          <div className="form-grid" style={{ marginTop: 24 }}>
+            <div>
+              <label htmlFor="profile-full-name">Nama Lengkap</label>
+              <input
+                id="profile-full-name"
+                value={fullName}
+                onChange={event => setFullName(event.target.value)}
+                readOnly={!editing}
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="profile-username">Username</label>
+              <input
+                id="profile-username"
+                value={username}
+                onChange={event => setUsername(event.target.value)}
+                readOnly={!editing}
+                placeholder="Masukkan username"
+              />
+            </div>
+
+            <div>
+              <label>Email</label>
+              <input value={profile?.email || ''} readOnly />
+            </div>
+
+            <div>
+              <label>Peran Akun</label>
+              <input
+                value={profile?.role === 'admin' ? 'Administrator' : 'Pengguna'}
+                readOnly
+              />
+            </div>
+
+            <div>
+              <label>ID Pengguna</label>
+              <input value={profile?.id || ''} readOnly />
+            </div>
+
+            <div>
+              <label>Status Akun</label>
+              <input value="Aktif" readOnly />
+            </div>
           </div>
 
-          <div>
-            <label>Username</label>
-            <input
-              value={profile?.username || '—'}
-              readOnly
-            />
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 24, flexWrap: 'wrap' }}>
+            {editing ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={cancelEdit}
+                  disabled={saving}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={saving}
+                >
+                  {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+                  {!saving && <Check size={17} />}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setEditing(true)}
+              >
+                <UserRound size={17} />
+                Edit Profil
+              </button>
+            )}
           </div>
-
-          <div>
-            <label>Email</label>
-            <input
-              value={profile?.email || ''}
-              readOnly
-            />
-          </div>
-
-          <div>
-            <label>Peran Akun</label>
-            <input
-              value={profile?.role === 'admin' ? 'Administrator' : 'Pengguna'}
-              readOnly
-            />
-          </div>
-
-          <div>
-            <label>ID Pengguna</label>
-            <input
-              value={profile?.id || ''}
-              readOnly
-            />
-          </div>
-
-          <div>
-            <label>Status Akun</label>
-            <input
-              value="Aktif"
-              readOnly
-            />
-          </div>
-        </div>
+        </form>
       </section>
     </>
   );
